@@ -15,3 +15,7 @@ leak-patterns.txt
 fixtures/
 *.snapshot.json
 ROADMAP.md
+
+# Claude Code per-user files: they can hold tokens copied from approved commands
+**/.claude/settings.local.json
+**/CLAUDE.local.md
