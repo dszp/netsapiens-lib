@@ -166,6 +166,8 @@ function callerPages(path: string, query?: Record<string, string | number>): boo
  * - A page LONGER than the page size → the route ignores `limit` and returned everything; returned.
  * - A page identical to the previous one → the route ignores `start`: throws
  *   {@link NsIncompleteListError} rather than return a list that looks complete and is not.
+ * - A later page that is not a list (an object, an empty or non-JSON body) → throws
+ *   {@link NsIncompleteListError}: returning the rows read so far would look like a complete list.
  */
 export async function readAllPages(
   fetchPage: (query: Record<string, string | number>) => Promise<unknown>,
@@ -177,7 +179,12 @@ export async function readAllPages(
   let previous = '';
   for (let page = 0; page < NS_LIST_MAX_PAGES; page++) {
     const res = await fetchPage({ ...query, limit: NS_LIST_PAGE_SIZE, start: rows.length });
-    if (!Array.isArray(res)) return page === 0 ? res : rows;
+    if (!Array.isArray(res)) {
+      if (page === 0) return res;
+      // A later page of a list must be a list. Past the end the platform answers [] (verified live
+      // 2026-12-21 on /domains and /domains/{d}/users), so anything else is a broken page, not the end.
+      throw new NsIncompleteListError(`GET ${path}: page ${page + 1} was not a list; stopped at ${rows.length} records`, path, rows);
+    }
     if (page === 0 && res.length > NS_LIST_PAGE_SIZE) return res;
     const sig = JSON.stringify(res);
     if (page > 0 && res.length > 0 && sig === previous) {

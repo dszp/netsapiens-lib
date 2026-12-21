@@ -319,8 +319,9 @@ therefore page every list with `limit=100&start=…` until a page comes back sho
 
 - To read one page on purpose (CDRs, a preview), pass your own `limit` or `start`, in `query` or in
   the path. `get()` then sends exactly that one request.
-- If a route ignores `start` and paging can't finish, `get()` throws `NsIncompleteListError`, which
-  carries the records it did read in `partial`. It never returns a list that looks complete and isn't.
+- If a route ignores `start`, or a later page answers something that is not a list, `get()` throws
+  `NsIncompleteListError`, which carries the records it did read in `partial`. It never returns a
+  list that looks complete and isn't.
 - A large domain costs one request per 100 records for each list. On Cloudflare Workers, count those
   against the subrequest limit.
 

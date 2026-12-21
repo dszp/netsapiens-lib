@@ -5,6 +5,16 @@ All notable changes to `@dszp/netsapiens-lib` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.15.3 — 2026-12-21
+
+### Fixed
+
+- **A list read fails when a later page is not a list.** `NsClient.get()`, `NsWriteClient.get()` and
+  `readAllPages()` used to return the records read so far when page 2 or later answered an object, an
+  empty body or plain text, so a broken page looked like the end of a complete list. They now throw
+  `NsIncompleteListError`, whose `partial` holds the records read before the bad page. A first answer
+  that is not a list (a detail route) is still returned unchanged, and an empty page still ends the list.
+
 ## 0.15.2 — 2026-10-21
 
 ### Fixed

@@ -5,7 +5,7 @@
  *
  * Run: pnpm test:nspaging
  */
-import { NsClient, NsIncompleteListError, fetchDomainSnapshot, listDomains } from './nsClient.js';
+import { NsClient, NsIncompleteListError, fetchDomainSnapshot, listDomains, readAllPages } from './nsClient.js';
 import { NsWriteClient } from './nsWriteClient.js';
 
 let pass = 0,
@@ -87,6 +87,31 @@ const base = `/domains/${D}`;
   const err = await c.get('/x').catch((e: unknown) => e);
   ok(err instanceof NsIncompleteListError, 'a route that ignores `start` throws NsIncompleteListError, never a short list');
   ok(err instanceof NsIncompleteListError && err.partial.length === 100, 'and carries the 100 records it did read');
+}
+// A later page that is not a list (an object, an empty body, plain text) must fail, never end the list.
+for (const [label, body] of [
+  ['an object', '{"code":200}'],
+  ['an empty body', ''],
+  ['plain text', 'ok'],
+] as const) {
+  const fetchImpl = (async (input: string) => {
+    const start = Number(new URL(input).searchParams.get('start') ?? 0);
+    return new Response(start === 0 ? JSON.stringify(recs(100)) : body, { status: 200 });
+  }) as unknown as typeof fetch;
+  const c = new NsClient({ server: 'api.example.com', token: 't', fetchImpl });
+  const err = await c.get('/x').catch((e: unknown) => e);
+  ok(err instanceof NsIncompleteListError, `a later page answering ${label} throws NsIncompleteListError, never a short list`);
+  ok(err instanceof NsIncompleteListError && err.partial.length === 100, `and carries the 100 records read before it (${label})`);
+}
+{
+  const err = await readAllPages(async (q) => (q.start === 0 ? recs(100) : { not: 'a list' }), '/y').catch((e: unknown) => e);
+  ok(err instanceof NsIncompleteListError, 'readAllPages itself refuses a non-list later page (the write client pages through it)');
+}
+{
+  const { fetchImpl } = stub({ '/x': { detail: true } });
+  const c = new NsClient({ server: 'api.example.com', token: 't', fetchImpl });
+  const one = (await c.get('/x')) as { detail: boolean };
+  ok(one.detail === true, 'a first answer that is not a list (a detail route) is still returned unchanged');
 }
 {
   const { fetchImpl, urls } = stub({ '/x': paged(recs(150)) });
