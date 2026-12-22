@@ -319,6 +319,8 @@ therefore page every list with `limit=100&start=…` until a page comes back sho
 
 - To read one page on purpose (CDRs, a preview), pass your own `limit` or `start`, in `query` or in
   the path. `get()` then sends exactly that one request.
+- A `404` on a later page, after full pages, ends the list: `/sites/list` answers `404` past its end
+  where other routes answer `[]`. A `404` on the first page still throws.
 - If a route ignores `start`, or a later page answers something that is not a list, `get()` throws
   `NsIncompleteListError`, which carries the records it did read in `partial`. It never returns a
   list that looks complete and isn't.

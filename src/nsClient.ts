@@ -166,6 +166,8 @@ function callerPages(path: string, query?: Record<string, string | number>): boo
  * - A page LONGER than the page size → the route ignores `limit` and returned everything; returned.
  * - A page identical to the previous one → the route ignores `start`: throws
  *   {@link NsIncompleteListError} rather than return a list that looks complete and is not.
+ * - A 404 on a later page, after full pages → the end of the list (/sites/list answers 404 past
+ *   its end, where other routes answer []). A 404 on the first page still throws.
  * - A later page that is not a list (an object, an empty or non-JSON body) → throws
  *   {@link NsIncompleteListError}: returning the rows read so far would look like a complete list.
  */
@@ -178,7 +180,16 @@ export async function readAllPages(
   const rows: unknown[] = [];
   let previous = '';
   for (let page = 0; page < NS_LIST_MAX_PAGES; page++) {
-    const res = await fetchPage({ ...query, limit: NS_LIST_PAGE_SIZE, start: rows.length });
+    let res: unknown;
+    try {
+      res = await fetchPage({ ...query, limit: NS_LIST_PAGE_SIZE, start: rows.length });
+    } catch (e) {
+      // Every earlier page was full (a short one ends the loop), and /sites/list answers 404, not
+      // [], for a page past its end (verified live 2026-12-21). So a 404 here is the end of the list.
+      // A 404 on the first page is a missing route or domain, and still throws.
+      if (page > 0 && e instanceof NsApiError && e.status === 404) return rows;
+      throw e;
+    }
     if (!Array.isArray(res)) {
       if (page === 0) return res;
       // A later page of a list must be a list. Past the end the platform answers [] (verified live

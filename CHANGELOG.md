@@ -5,6 +5,16 @@ All notable changes to `@dszp/netsapiens-lib` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.15.4 — 2026-12-21
+
+### Fixed
+
+- **`/sites/list` reads to the end when it holds a multiple of 100 sites.** That route answers `404`
+  instead of `[]` for a page past its end, so a list of exactly 100, 200 or more sites threw
+  `NsApiError` on its last, empty page. `get()`, `NsWriteClient.get()` and `readAllPages()` now treat a
+  `404` on a later page, after full pages, as the end of the list. A `404` on the first page, and any
+  other error on a later page, still throws.
+
 ## 0.15.3 — 2026-12-21
 
 ### Fixed

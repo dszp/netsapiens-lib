@@ -5,7 +5,7 @@
  *
  * Run: pnpm test:nspaging
  */
-import { NsClient, NsIncompleteListError, fetchDomainSnapshot, listDomains, readAllPages } from './nsClient.js';
+import { NsApiError, NsClient, NsIncompleteListError, fetchDomainSnapshot, listDomains, readAllPages } from './nsClient.js';
 import { NsWriteClient } from './nsWriteClient.js';
 
 let pass = 0,
@@ -88,6 +88,43 @@ const base = `/domains/${D}`;
   ok(err instanceof NsIncompleteListError, 'a route that ignores `start` throws NsIncompleteListError, never a short list');
   ok(err instanceof NsIncompleteListError && err.partial.length === 100, 'and carries the 100 records it did read');
 }
+// /sites/list answers 404, not [], for a page past its end. A 404 after full pages ends the list;
+// a 404 on the first page is still an error.
+/** Serves `rows` with `limit`/`start` honoured, and 404 for any page past the end, as /sites/list does. */
+const pagedThen404 = (rows: unknown[]) =>
+  (async (input: string) => {
+    const q = new URL(input).searchParams;
+    const limit = Number(q.get('limit') ?? 100);
+    const start = Number(q.get('start') ?? 0);
+    if (start > 0 && start >= rows.length) return new Response(JSON.stringify({ code: 404, message: 'Not Found' }), { status: 404 });
+    return new Response(JSON.stringify(rows.slice(start, start + limit)), { status: 200 });
+  }) as unknown as typeof fetch;
+for (const n of [100, 200]) {
+  const c = new NsClient({ server: 'api.example.com', token: 't', fetchImpl: pagedThen404(recs(n)) });
+  const all = (await c.get<unknown[]>('/sites/list')) as unknown[];
+  ok(all.length === n, `a 404 on the page after ${n / 100} full page(s) ends the list at ${n} (got ${all.length})`);
+}
+{
+  const fetchImpl = (async () => new Response(JSON.stringify({ code: 404 }), { status: 404 })) as unknown as typeof fetch;
+  const c = new NsClient({ server: 'api.example.com', token: 't', fetchImpl });
+  const err = await c.get('/sites/list').catch((e: unknown) => e);
+  ok(err instanceof NsApiError && err.status === 404, 'a 404 on the first page is still an NsApiError');
+}
+{
+  const fetchImpl = (async (input: string) => {
+    const start = Number(new URL(input).searchParams.get('start') ?? 0);
+    return start === 0 ? new Response(JSON.stringify(recs(100)), { status: 200 }) : new Response(JSON.stringify({ code: 500 }), { status: 500 });
+  }) as unknown as typeof fetch;
+  const c = new NsClient({ server: 'api.example.com', token: 't', fetchImpl });
+  const err = await c.get('/x').catch((e: unknown) => e);
+  ok(err instanceof NsApiError && err.status === 500, 'any other error on a later page still throws');
+}
+{
+  const err404 = new NsApiError('GET /y → 404', 404, '/y', {});
+  const rows = await readAllPages(async (q) => { if (q.start === 0) return recs(100); throw err404; }, '/y');
+  ok(Array.isArray(rows) && rows.length === 100, 'readAllPages itself ends a list on a later 404 (the write client pages through it)');
+}
+
 // A later page that is not a list (an object, an empty body, plain text) must fail, never end the list.
 for (const [label, body] of [
   ['an object', '{"code":200}'],
