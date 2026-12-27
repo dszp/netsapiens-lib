@@ -54,7 +54,7 @@ const range = { domain: 'acme', start: '2026-01-05T00:00:00-05:00', end: new Dat
   ok(got.length === 230 && new Set(got.map((r) => r.id)).size === 230, `listCdrs reads every page and drops a repeated record (${got.length})`);
   const q = urls[0]!.searchParams;
   ok(q.get('raw') === 'yes', 'listCdrs asks for the full record');
-  ok(q.get('datetime-start') === '2026-01-05T00:00:00-05:00', 'a string bound is sent as written');
+  ok(q.get('datetime-start') === '2026-01-05T05:00:00.000Z', 'an offset is converted to UTC, because the server ignores it');
   ok(q.get('datetime-end') === '2026-01-06T05:00:00.000Z', 'a Date bound is sent as UTC');
 }
 {
@@ -64,6 +64,7 @@ const range = { domain: 'acme', start: '2026-01-05T00:00:00-05:00', end: new Dat
   ok(!!(await throws(() => countCdrs(client, { ...range, domain: 'empty' }))), 'countCdrs throws rather than report a missing total as zero');
   const before = urls.length;
   ok(!!(await throws(() => listCdrs(client, { ...range, start: 'yesterday' }))), 'an unreadable date throws');
+  for (const start of ['2026-01-05T00:00:00', '2026-01-05 00:00:00', '2026-01-05']) ok(!!(await throws(() => listCdrs(client, { ...range, start }))), `a bound with no zone throws (${start})`);
   ok(!!(await throws(() => listCdrs(client, { ...range, start: range.end, end: range.start }))), 'a reversed range throws');
   ok(!!(await throws(() => listCdrs(client, { ...range, user: '' }))), 'an empty user throws instead of widening to the domain');
   ok(!!(await throws(() => listCdrs(client, { ...range, domain: '' }))), 'an empty domain throws');

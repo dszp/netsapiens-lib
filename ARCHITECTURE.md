@@ -72,7 +72,9 @@ Observed on API 45.1 in December 2026. None of this is in the API reference.
   `relaySideOf` compares addresses, and returns `null` when it cannot tell.
 - **The range selects on start time.** A call that began before the range is left out, even if it was in
   progress during it.
-- **Timestamps come back in the offset of the request**, so the same call reads differently for a UTC range.
+- **The server ignores an offset in the range** and reads the clock time as UTC, so `12:00:00-05:00` means
+  noon UTC. `listCdrs` and `countCdrs` convert to UTC before they send, and times come back in UTC. If the
+  start then falls after the end, the server returns unrelated calls instead of an error.
 
 ## `ns_t` validation: the live call is the signature check
 

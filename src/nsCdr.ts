@@ -51,28 +51,37 @@ export interface CdrRange {
   user?: string;
   /**
    * Start of the range, inclusive. The range selects calls by when they STARTED: a call already in
-   * progress at `start` is not returned. A string is sent as written, so give it an offset
-   * (`2026-01-05T00:00:00-05:00`); a `Date` is sent as UTC.
+   * progress at `start` is not returned. A string needs a zone: `Z` or an offset such as
+   * `2026-01-05T00:00:00-05:00`. Records come back with UTC times whichever you pass.
    */
   start: Date | string;
   /** End of the range. Records come back newest first, so prefer an `end` in the past. */
   end: Date | string;
 }
 
+/**
+ * Bounds are always sent as UTC. The server ignores an offset and reads the clock time as UTC, so a range
+ * ending at noon in New York would stop at 7 AM there and leave out the calls between (verified live
+ * 2026-12-27, API 45.1; the count endpoint does the same).
+ */
 function rangeQuery(range: CdrRange): { path: string; query: Record<string, string> } {
-  const at = (name: 'start' | 'end'): { text: string; ms: number } => {
+  const at = (name: 'start' | 'end'): number => {
     const v = range[name];
+    // Without a zone the same text would mean a different moment on each computer.
+    if (typeof v === 'string' && !/\d(?:Z|[+-]\d{2}:?\d{2})$/i.test(v.replace(/^\d{4}-\d{2}-\d{2}$/, ''))) {
+      throw new Error(`netsapiens-lib: call-record range ${name} needs a time and a zone, such as Z or -05:00`);
+    }
     const ms = v instanceof Date ? v.getTime() : Date.parse(v);
     if (!Number.isFinite(ms)) throw new Error(`netsapiens-lib: call-record range has an invalid ${name}`);
-    return { text: v instanceof Date ? v.toISOString() : v, ms };
+    return ms;
   };
   if (!range.domain) throw new Error('netsapiens-lib: call-record range needs a domain');
   if (range.user === '') throw new Error('netsapiens-lib: call-record range has an empty user; omit it for the whole domain');
   const start = at('start');
   const end = at('end');
-  if (start.ms > end.ms) throw new Error('netsapiens-lib: call-record range starts after it ends');
+  if (start > end) throw new Error('netsapiens-lib: call-record range starts after it ends');
   const user = range.user === undefined ? '' : `/users/${enc(range.user)}`;
-  return { path: `/domains/${enc(range.domain)}${user}/cdrs`, query: { 'datetime-start': start.text, 'datetime-end': end.text } };
+  return { path: `/domains/${enc(range.domain)}${user}/cdrs`, query: { 'datetime-start': new Date(start).toISOString(), 'datetime-end': new Date(end).toISOString() } };
 }
 
 /**
