@@ -6,6 +6,8 @@
  * Run: pnpm test:nspaging
  */
 import { NsApiError, NsClient, NsIncompleteListError, fetchDomainSnapshot, listDomains, readAllPages } from './nsClient.js';
+import { listCdrs } from './nsCdr.js';
+import { NsSubscriptionsClient } from './nsSubscriptions.js';
 import { NsWriteClient } from './nsWriteClient.js';
 
 let pass = 0,
@@ -183,6 +185,24 @@ for (const [label, body] of [
   const snap = await fetchDomainSnapshot(c, D, { shallow: true, includeDialrules: true });
   ok(snap.users?.length === 152, `fetchDomainSnapshot reads all 152 users (got ${snap.users?.length})`);
   ok(snap.phonenumbers?.length === 158, `fetchDomainSnapshot reads all 158 phone numbers (got ${snap.phonenumbers?.length})`);
+}
+
+// ── a dot segment must not widen a request ──
+{
+  let calls = 0;
+  const fetchImpl = (async () => (calls++, new Response('[]', { status: 200 }))) as unknown as typeof fetch;
+  const cfg = { server: 'api.example.com', token: 't', fetchImpl };
+  const read = new NsClient(cfg);
+  const refused = async (f: () => Promise<unknown>) => f().then(() => false, (e) => e instanceof TypeError);
+  const range = { start: '2026-01-05T00:00:00Z', end: '2026-01-06T00:00:00Z' };
+  ok(await refused(() => listCdrs(read, { domain: 'acme', user: '..', ...range })), 'a user of ".." is refused, not widened to the domain');
+  ok(await refused(() => listCdrs(read, { domain: '.', user: '100', ...range })), 'a domain of "." is refused');
+  for (const p of ['/domains/acme/users/../cdrs', '/domains/acme/%2e%2E/x', '/domains/acme\\..\\x', '/domains/..?limit=1']) ok(await refused(() => read.get(p)), `NsClient refuses ${p}`);
+  ok(await refused(() => new NsWriteClient(cfg).get('/domains/acme/users/..')), 'NsWriteClient refuses it too');
+  ok(await refused(() => new NsSubscriptionsClient(cfg).get('..')), 'NsSubscriptionsClient refuses it too');
+  ok(calls === 0, 'a refused path never reaches the network');
+  await read.get('/domains/acme.12345.service/users/a..b?x=../y');
+  ok(calls === 1, 'dots inside a name or a query value are allowed');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -36,7 +36,7 @@
  *   signal, and never reset the counters as routine maintenance: they are the only history the API keeps.
  */
 import type { Rec } from './model.js';
-import { NsApiError, assertBareServer, asArray } from './nsClient.js';
+import { assertNoDotSegments, NsApiError, assertBareServer, asArray } from './nsClient.js';
 
 /** Event types a subscription can carry. One subscription carries exactly one model. */
 export type SubscriptionModel =
@@ -392,6 +392,7 @@ export class NsSubscriptionsClient {
   }
 
   async #request<T>(method: string, path: string, body?: Rec, query?: Record<string, string | number>): Promise<T> {
+    assertNoDotSegments(path);
     const url = new URL(this.#baseUrl + path);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
 

@@ -93,6 +93,7 @@ export class NsClient {
   }
 
   async #getOnce(path: string, query?: Record<string, string | number>): Promise<unknown> {
+    assertNoDotSegments(path);
     const url = new URL(this.#baseUrl + path);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
 
@@ -121,6 +122,18 @@ export class NsClient {
       throw new NsApiError(`GET ${path} → ${res.status}${hint}: ${detail}`, res.status, path, parsed);
     }
     return parsed;
+  }
+}
+
+/**
+ * Refuse a path that holds a `.` or `..` segment. `new URL` resolves those, and `encodeURIComponent`
+ * leaves dots alone, so a user id of `..` would turn `/domains/acme/users/../cdrs` into the whole
+ * domain's records: a wider request than the caller asked for, or authorized. The error does not quote
+ * the path.
+ */
+export function assertNoDotSegments(path: string): void {
+  if (/(^|[\\/])(\.|%2e){1,2}(?=[\\/]|$)/i.test(path.split(/[?#]/, 1)[0]!)) {
+    throw new TypeError('netsapiens-lib: a path segment of "." or ".." is not allowed');
   }
 }
 

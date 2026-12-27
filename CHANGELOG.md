@@ -5,6 +5,15 @@ All notable changes to `@dszp/netsapiens-lib` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.16.1 — 2026-12-27
+
+### Security
+
+- **All three NetSapiens clients refuse a path that holds a `.` or `..` segment.** URL parsing resolves
+  those, so a user id of `..` turned a request for one user's records into a request for the whole
+  domain. If your code passes ids from a browser or another untrusted source into this library, upgrade.
+  The gap was in earlier versions too.
+
 ## 0.16.0 — 2026-12-27
 
 ### Added

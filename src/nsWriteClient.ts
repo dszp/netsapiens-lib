@@ -16,7 +16,7 @@
  * of its writes were confirmed when most were not. Shares the read client's SSRF guard and `NsApiError`.
  */
 import type { Rec } from './model.js';
-import { NsApiError, assertBareServer, asArray, readAllPages } from './nsClient.js';
+import { assertNoDotSegments, NsApiError, assertBareServer, asArray, readAllPages } from './nsClient.js';
 import { ensureNsDevice, type EnsureNsDeviceOptions, type EnsureNsDeviceResult } from './nsDevice.js';
 import { supportsSynchronous } from './nsSynchronous.js';
 
@@ -124,6 +124,7 @@ export class NsWriteClient {
   }
 
   async #request<T>(method: string, path: string, body?: Rec, query?: Record<string, string | number>): Promise<T> {
+    assertNoDotSegments(path);
     const url = new URL(this.#baseUrl + path);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
 
