@@ -5,6 +5,21 @@ All notable changes to `@dszp/netsapiens-lib` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.16.0 — 2026-12-27
+
+### Added
+
+- **Call records:** `listCdrs()` reads every call that started in a date range, and `countCdrs()` counts
+  them in one request.
+- **Audio delivery:** `callAudioDelivery()` measures how much of one side's audio reached the server.
+  `relaySideOf()` finds which side faces the caller or the called party, and `callAudioLegs()` returns both.
+- **Registrations:** `listRegistrations()` and `listPhones()` return each device's registration state,
+  model and, for registrations, address, firmware and latency. The passwords in the source records are
+  never returned. `registrationFromRecord()`, `phoneFromRecord()` and `isRegistrationLive()` are exported
+  for callers that read the records themselves.
+- **SIP traces (experimental):** `getSipTrace()` returns a call's SIP messages without phone numbers or
+  authentication headers, and `countResends()` counts requests that were sent more than once.
+
 ## 0.15.4 — 2026-12-21
 
 ### Fixed

@@ -42,6 +42,39 @@ export { resolveSvgSize, rasterizerScript } from './raster.js';
 export { NsClient, NsApiError, NsIncompleteListError, NS_LIST_PAGE_SIZE, readAllPages, assertBareServer, fetchDomainSnapshot, listDomains, asArray, type NsClientConfig, type FetchSnapshotOptions } from './nsClient.js';
 export { countDomainInventory, countInventoryDetail, listDomainInventory, itemsFor, itemLabel, destinationOf, emergencyDigits, legacyEmergencyNumber, resolveEmergency, usersByExt, DEFAULT_DEVICE_SUFFIXES, type DeviceSuffixLegend, type DomainInventory, type DomainInventoryDetail, type EmergencyModel, type InventoryOptions, type ExtensionItem, type NumberItem, type AddressItem, type EndpointItem, type LegacyE911Item, type SmsItem, type InventoryItem } from './inventory.js';
 export { attributeDomainInventory, type DomainAttribution, type ItemAttribution } from './attribution.js';
+export {
+  listCdrs,
+  countCdrs,
+  callAudioLegs,
+  callAudioDelivery,
+  relaySideOf,
+  G711_PACKET_BYTES,
+  type CdrRecord,
+  type CdrRange,
+  type CdrCount,
+  type RelaySide,
+  type CallAudioLeg,
+  type CallAudioDelivery,
+} from './nsCdr.js';
+export {
+  listRegistrations,
+  listPhones,
+  registrationFromRecord,
+  phoneFromRecord,
+  isRegistrationLive,
+  type DeviceRegistration,
+  type RegistrationList,
+  type ListRegistrationsOptions,
+  type ProvisionedPhone,
+} from './nsRegistration.js';
+export {
+  getSipTrace,
+  parseSipTrace,
+  countResends,
+  SipTraceFormatError,
+  type SipMessage,
+  type PeerResends,
+} from './nsSipTrace.js';
 export { NsWriteClient, type NsWriteClientConfig } from './nsWriteClient.js';
 export {
   supportsSynchronous,

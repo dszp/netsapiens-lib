@@ -148,6 +148,19 @@ export class NsIncompleteListError extends Error {
   }
 }
 
+/**
+ * Run a list read whose records must not travel on an error. `partial` is dropped, since a caller that
+ * logs the error would log passwords or call records with it.
+ */
+export async function withoutPartial<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (e) {
+    if (e instanceof NsIncompleteListError) throw new NsIncompleteListError(e.message, e.path, []);
+    throw e;
+  }
+}
+
 /** True when the caller already chose paging for this request. */
 function callerPages(path: string, query?: Record<string, string | number>): boolean {
   if (query && ('limit' in query || 'start' in query)) return true;
@@ -215,8 +228,8 @@ export function asArray(res: unknown): Rec[] {
   return [];
 }
 
-/** Map with bounded concurrency — keeps per-user/queue/AA fan-out from hammering the API. */
-async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>): Promise<void> {
+/** Map with bounded concurrency (internal: shared by sibling modules, not re-exported) — keeps per-user/queue/AA fan-out from hammering the API. */
+export async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>): Promise<void> {
   let i = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (i < items.length) {

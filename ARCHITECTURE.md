@@ -20,6 +20,9 @@ in a browser.
 | `principal.ts` / `policy.ts` / `sensitivity.ts` | Identity normalization + a declarative allow-list policy engine. |
 | `nsClient.ts` | Read-only NS API v2 client (`NsClient`, `get()` only) + `fetchDomainSnapshot`. `readAllPages` pages every list past the platform's silent 100-record default; `NsWriteClient.get` uses it too. |
 | `nsWriteClient.ts` | The **separate** write client (`NsWriteClient`) — device provisioning; never mixed into `NsClient`, so the read client stays write-incapable. |
+| `nsCdr.ts` | Call records: `listCdrs`, `countCdrs`, and the audio-delivery measurement (`relaySideOf`, `callAudioDelivery`). |
+| `nsRegistration.ts` | Phones and registrations as allowlist projections. The raw records carry passwords, so nothing here spreads one. |
+| `nsSipTrace.ts` | SIP trace fetch and parse (experimental: the source is a diagram, not data), and `countResends`. |
 | `nsSynchronous.ts` | Which operations accept the `synchronous` body flag (`supportsSynchronous`, `SYNCHRONOUS_OPERATIONS`). Data, not behaviour, so this client and any other NetSapiens client share one answer instead of drifting. See below. |
 | `nsSubscriptions.ts` | Event Subscriptions (`NsSubscriptionsClient`) + the pure `planSubscriptions` reconciler. A third client rather than methods on the other two: `NsClient` is read-only by charter, and `NsWriteClient` sends no body on `DELETE` — which `DELETE /subscriptions/{id}` requires. |
 | `nsDevice.ts` | `ensureNsDevice` — exists-or-create, read the SIP password, optionally rotate it. A standalone function, not a client method, because it is several requests with branching (every `NsWriteClient` method is exactly one) and because consumers mock it as a plain object. Mechanism only: the device NAME, whether creation is allowed, and when rotation is appropriate are all the caller's decisions. |
@@ -55,6 +58,21 @@ The absence that matters most: `PUT /domains/{domain}/users/{user}` is **not** o
 `POST /domains/{domain}/users` is. Verified live 2026-08-03 — the flag in the body, as
 `?synchronous=yes`, as `?synchronous=true`, both at once, and omitted entirely all return an identical
 202. A user update can only be confirmed by reading the record back.
+
+## Call records: what the API does not tell you
+
+Observed on API 45.1 in December 2026. None of this is in the API reference.
+
+- **Page size changes the record.** With `limit` at 100 or less, a call record has about 100 fields. Above
+  100 it has about 30, without the codec, audio counters or trace link, unless the request also sends
+  `raw=yes`. `listCdrs` pages at 100 and sends the flag.
+- **The `packet-count` fields hold bytes.** They track 8,600 per second of talk time, which is G.711 at 172
+  bytes for each 20 ms packet.
+- **Side `a` and side `b` are not caller and called.** Both layouts occur for the same call direction.
+  `relaySideOf` compares addresses, and returns `null` when it cannot tell.
+- **The range selects on start time.** A call that began before the range is left out, even if it was in
+  progress during it.
+- **Timestamps come back in the offset of the request**, so the same call reads differently for a UTC range.
 
 ## `ns_t` validation: the live call is the signature check
 

@@ -400,7 +400,7 @@ const flag = (v: unknown): boolean => v === true || ['yes', 'true', '1'].include
  * both, and then `device` wins, being the field the system actually names the device by. Neither, and the
  * name is `''` rather than a guess.
  */
-function deviceName(device: Rec): string {
+export function deviceName(device: Rec): string {
   const a = (str(device.device) || str(device.aor)).replace(/^sip:/i, '');
   const at = a.indexOf('@');
   return at === -1 ? a : a.slice(0, at);

@@ -327,6 +327,63 @@ therefore page every list with `limit=100&start=…` until a page comes back sho
 - A large domain costs one request per 100 records for each list. On Cloudflare Workers, count those
   against the subrequest limit.
 
+### Call records, registrations and SIP traces
+
+These functions take an `NsClient` and only read. Use them to answer "did this call reach us?", "is this
+phone online?" and "did the audio arrive?".
+
+| Function | Returns |
+|---|---|
+| `listCdrs(client, { domain, user?, start, end })` | Every call that started in the range, newest first, read to the end |
+| `countCdrs(client, range)` | `{ total, minutes, seconds }` for the range, in one request |
+| `relaySideOf(cdr, 'caller' \| 'called')` | Which audio side (`'a'` or `'b'`) faces that party, or `null` when the record does not say |
+| `callAudioDelivery(cdr, side)` | How much less audio arrived from that side than from the other side |
+| `listRegistrations(client, domain)` | Each device: online or not, address, latency, model and firmware |
+| `listPhones(client, domain)` | Each phone provisioned by MAC, with its lines and registration state, in one list read |
+| `getSipTrace(client, cdr)` | The call's SIP messages in time order, or `null` when the record has no trace link |
+| `countResends(messages)` | Requests that were sent more than once, for each peer |
+
+This example finds outbound calls on which the phone's audio was more than 5% short:
+
+```ts
+import { NsClient, listCdrs, relaySideOf, callAudioDelivery } from '@dszp/netsapiens-lib';
+
+const client = new NsClient({ server: 'api.example.com', token });
+const calls = await listCdrs(client, {
+  domain: 'acme',
+  start: '2026-01-05T00:00:00-05:00',
+  end: '2026-01-06T00:00:00-05:00',
+});
+
+for (const cdr of calls) {
+  if (cdr['call-direction'] !== 0) continue; // outbound
+  const side = relaySideOf(cdr, 'caller');
+  if (!side) continue;
+  const audio = callAudioDelivery(cdr, side);
+  if (audio.measurable && audio.shortfall > 0.05) console.log(cdr.id, audio.shortfall);
+}
+```
+
+Before you rely on the results:
+
+- **Audio delivery measures one direction: from the phone to the server.** It cannot show loss on the way
+  to the phone, and it cannot tell a phone that sent too little from a network that dropped packets. It
+  needs a G.711 call of at least 8 seconds. Compare many calls, because one short call can read 2% short
+  from timing alone.
+- **`listRegistrations` sends one request per user**, plus one for the user list. If a user's devices
+  cannot be read, the user is listed in `failedUsers`. Treat those phones as unknown, not absent.
+- **`live: null` means "cannot tell"**, for example because the phone has never registered. It does not
+  mean offline.
+- **SIP traces are experimental.** The API returns a diagram, not data, and the parser reads the messages
+  embedded in it. If a server upgrade changes the format, `getSipTrace` throws `SipTraceFormatError`. Servers
+  keep traces for a short time only.
+- **Resends show loss over UDP only.** TCP and TLS resend below SIP, so a count of zero there means nothing.
+
+The device and phone records contain SIP and provisioning passwords. `listRegistrations` and `listPhones`
+copy a fixed list of fields and never return those passwords. `getSipTrace` drops the SIP text, so phone
+numbers and authentication headers are not returned either. `listCdrs` returns the whole record, which
+contains phone numbers and names: handle it as customer data.
+
 ### Read/write split by charter
 
 `NsClient` exposes **`get()` and nothing else**, and `verify()` only ever issues `GET /jwt`. That is a
